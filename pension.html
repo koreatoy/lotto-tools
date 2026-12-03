@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연금복권720+ 번호 추첨기</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #fff; --text: #1d2333; --sub: #6b7387; --line: #e3e7ef;
+    --main: #2f5bea; --main-soft: #e8eefd; --warn: #d9480f; --ok: #2b8a3e;
+    --g1: #e03131; --g2: #f08c00; --g3: #2f9e44; --g4: #1c7ed6; --g5: #7048e8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151d; --card: #1b2030; --text: #e8ebf3; --sub: #9aa3b8; --line: #2c3347; --main-soft: #24304f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--main); color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: .85; }
+  nav { display: flex; gap: 4px; padding: 10px 16px 0; max-width: 980px; margin: 0 auto; flex-wrap: wrap; }
+  nav button { border: 0; background: transparent; padding: 10px 14px; font-size: 15px; color: var(--sub); border-bottom: 3px solid transparent; cursor: pointer; font-family: inherit; }
+  nav button.on { color: var(--main); border-bottom-color: var(--main); font-weight: bold; }
+  main { max-width: 980px; margin: 0 auto; padding: 12px 16px 40px; }
+  .tab { display: none; } .tab.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .sub { color: var(--sub); font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .ev { display: grid; grid-template-columns: 110px 1fr 46px 56px; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .ev:last-child { border-bottom: 0; }
+  .ev .name { font-weight: bold; font-size: 14px; }
+  .ev .desc { grid-column: 1 / -1; color: var(--sub); font-size: 12px; margin-top: -4px; }
+  .ev input[type=range] { width: 100%; }
+  .ev input[type=number] { width: 46px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); text-align: right; }
+  .ev .pct { text-align: right; font-weight: bold; color: var(--main); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  label.chk { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 4px 0; }
+  input[type=text], input[type=number].in, select, textarea { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font-family: inherit; font-size: 14px; }
+  textarea { width: 100%; min-height: 160px; font-family: Consolas, monospace; }
+  .btn { border: 0; background: var(--main); color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 15px; cursor: pointer; font-family: inherit; }
+  .btn.big { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; }
+  .btn.gray { background: var(--sub); }
+  .btn.red { background: var(--warn); }
+  .ticket { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .balls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ball { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; color: #fff; cursor: help; position: relative; }
+  .ball.grp { border-radius: 10px; width: 56px; font-size: 16px; }
+  .d0,.d1 { background: #e8590c; } .d2,.d3 { background: #f59f00; } .d4,.d5 { background: #37b24d; } .d6,.d7 { background: #1c7ed6; } .d8,.d9 { background: #7048e8; }
+  .gr1 { background: var(--g1); } .gr2 { background: var(--g2); } .gr3 { background: var(--g3); } .gr4 { background: var(--g4); } .gr5 { background: var(--g5); }
+  .contrib { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; font-size: 11px; }
+  .contrib div { text-align: center; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 3px; background: var(--line); }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--sub); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; }
+  th { background: var(--main-soft); }
+  .heat td { font-variant-numeric: tabular-nums; }
+  .note { background: var(--main-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+  .msg { font-size: 13px; margin-top: 8px; }
+  .msg.err { color: var(--warn); } .msg.ok { color: var(--ok); }
+  .scroll { max-height: 420px; overflow: auto; }
+  /* 블로그 글 안(iframe)에 넣었을 때는 자체 헤더 숨김 */
+  body.embed header { display: none; }
+  body.embed main { padding-bottom: 12px; }
+</style>
+</head>
+<body>
+<script>if (window.self !== window.top) document.body.classList.add('embed');</script>
+<header>
+  <h1>🎫 연금복권720+ 번호 추첨기</h1>
+  <p>이벤트별 %로 확률을 섞어 추천 번호를 만듭니다 · <span id="dataInfo">데이터 없음</span></p>
+</header>
+
+<nav>
+  <button data-tab="gen" class="on">추천</button>
+  <button data-tab="stat">통계</button>
+  <button data-tab="hist">기록·채점</button>
+  <button data-tab="data">역대 당첨번호</button>
+</nav>
+
+<main>
+  <!-- 추천 -->
+  <section class="tab on" id="tab-gen">
+    <div class="grid2">
+      <div class="card">
+        <h2>① 이벤트 가중치</h2>
+        <div id="events"></div>
+        <div class="row">
+          <button class="btn gray" id="resetW">기본값 (랜덤 60 · 역대 30 · 최근 10)</button>
+        </div>
+        <p class="sub"><b id="wTotal" style="color:var(--main)"></b> · 하나를 바꾸면 나머지가 기존 비율대로 자동 조절되어 항상 100%가 됩니다.</p>
+      </div>
+      <div class="card">
+        <h2>② 옵션</h2>
+        <div class="row"><b>'최근 당첨 빈도' 계산 범위:</b> 가장 최근 추첨 <input class="in" type="number" id="recentN" min="1" max="100" value="10" style="width:70px"> 회</div>
+        <p class="sub" style="margin-top:-4px">예: 10 → 최근 10회 추첨의 1등 번호만 보고 빈도 계산 (통계 탭 '최근'도 같은 범위)</p>
+        <label class="chk"><input type="checkbox" id="includeBonus"> 보너스 번호도 빈도·콜드 계산에 포함</label>
+        <div class="row">개인 숫자 <input type="text" id="personal" placeholder="예: 0702 → 0,7,2" style="width:160px"></div>
+        <h2 style="margin-top:14px">③ 필터 (해당 번호 제외)</h2>
+        <div id="filters"></div>
+        <div class="row" style="margin-top:12px">
+          생성 개수
+          <select id="count"><option>1</option><option>3</option><option selected>5</option><option>10</option></select>
+          세트
+        </div>
+      </div>
+    </div>
+    <button class="btn big" id="genBtn">🎲 추천 번호 생성</button>
+    <div id="genMsg" class="msg"></div>
+    <div class="card" style="margin-top:14px" id="resultCard" hidden>
+      <h2>추천 결과 <span class="sub" id="resultFor"></span></h2>
+      <div id="results"></div>
+      <div class="legend" id="legend"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="saveBtn">📌 기록에 저장 (다음 회차 채점용)</button>
+      </div>
+    </div>
+    <div class="note">※ 추첨은 매 회차 독립이라 가중치가 실제 당첨 확률을 높이지는 않습니다. 나만의 규칙으로 고르는 재미용으로 활용하세요.</div>
+  </section>
+
+  <!-- 통계 -->
+  <section class="tab" id="tab-stat">
+    <div class="card">
+      <h2>자리별 숫자 출현 히트맵</h2>
+      <div class="row">
+        <select id="heatMode">
+          <option value="history">역대 전체</option>
+          <option value="recent">최근 N회차</option>
+          <option value="model">현재 가중치 적용 최종 확률(%)</option>
+        </select>
+      </div>
+      <div id="heat"></div>
+    </div>
+    <div class="card">
+      <h2>조별 출현</h2>
+      <div id="groupStat"></div>
+    </div>
+  </section>
+
+  <!-- 기록 -->
+  <section class="tab" id="tab-hist">
+    <div class="card">
+      <h2>저장한 추천 번호 · 자동 채점</h2>
+      <p class="sub">해당 회차 당첨번호가 데이터에 들어오면 자동으로 등수가 표시됩니다.</p>
+      <div id="saved"></div>
+      <div class="row"><button class="btn red" id="clearSaved">기록 전체 삭제</button></div>
+    </div>
+  </section>
+
+  <!-- 데이터 -->
+  <section class="tab" id="tab-data">
+    <div class="card">
+      <h2>저장된 회차 <span class="sub" id="dataCount"></span></h2>
+      <div class="scroll" id="dataTable"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 매주 갱신하는 당첨번호 데이터 파일(없어도 동작) -->
+<script src="pension-data.js" onerror="void 0"></script>
+<script src="pension-engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  const E = window.PensionEngine;
+  const $ = id => document.getElementById(id);
+  const LS = { settings: 'p720.settings', saved: 'p720.saved' };
+  const EV_COLORS = { random: '#adb5bd', history: '#2f5bea', recent: '#f08c00', cold: '#15aabf', carry: '#e64980', personal: '#82c91e' };
+  const FILTER_NAMES = {
+    maxSameDigit: '같은 숫자 4개 이상',
+    noStraight: '4자리 이상 연속수 (1234, 9876)',
+    sumRange: '6자리 합계가 역대 하위·상위 10% 구간 (데이터 20회 이상일 때)',
+    oddEvenBalance: '홀수 0개 또는 6개',
+    highLowBalance: '고(5~9) 0개 또는 6개',
+    excludePastFirst: '과거 1등 6자리와 동일',
+  };
+
+  const load = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? def; } catch { return def; } };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  // ---- 상태 ----
+  // 웹 공개판: 당첨번호는 pension-data.js 만 사용(방문자 입력 없음)
+  const draws = Array.isArray(window.PENSION_HISTORY) ? E.sortDraws(window.PENSION_HISTORY) : [];
+  const st = Object.assign({
+    weights: { ...E.DEFAULT_WEIGHTS }, filters: { ...E.DEFAULT_FILTERS },
+    recentN: 10, includeBonus: false, personal: '', count: 5,
+  }, load(LS.settings, {}));
+  st.weights = Object.assign({ ...E.DEFAULT_WEIGHTS }, st.weights);
+  st.filters = Object.assign({ ...E.DEFAULT_FILTERS }, st.filters);
+  let saved = load(LS.saved, []);
+  let lastResult = null;
+
+  const persist = () => save(LS.settings, st);
+  const opts = () => ({
+    recentN: st.recentN, includeBonus: st.includeBonus,
+    personalDigits: [...new Set((st.personal.match(/\d/g) || []).map(Number))],
+  });
+  const nextRound = () => (draws.length ? draws[draws.length - 1].round + 1 : null);
+
+  // ---- 탭 ----
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+    if (b.dataset.tab === 'stat') renderStats();
+    if (b.dataset.tab === 'hist') renderSaved();
+    if (b.dataset.tab === 'data') renderData();
+  });
+
+  // ---- 가중치 UI ----
+  function renderEvents() {
+    const box = $('events');
+    box.innerHTML = '';
+    E.EVENTS.forEach(e => {
+      const d = document.createElement('div');
+      d.className = 'ev';
+      d.innerHTML = `<span class="name"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${EV_COLORS[e.key]}"></i> ${e.name}</span>
+        <input type="range" min="0" max="100" value="${st.weights[e.key]}">
+        <input type="number" min="0" max="100" value="${st.weights[e.key]}">
+        <span class="pct" data-k="${e.key}"></span>
+        <span class="desc">${e.desc}</span>`;
+      const [r, n] = d.querySelectorAll('input');
+      // 조정 시작 시점의 가중치를 기준으로 나머지를 비례 배분(드래그 중 비율이 무너지지 않도록)
+      let base = null;
+      const grab = () => { base = { ...st.weights }; };
+      ['pointerdown', 'focus', 'keydown'].forEach(t => { r.addEventListener(t, grab); n.addEventListener(t, grab); });
+      const set = v => {
+        rebalance(e.key, Number(v) || 0, base || { ...st.weights });
+        syncInputs();
+        persist();
+      };
+      r.oninput = () => set(r.value);
+      n.onchange = () => { set(n.value); base = null; };
+      r.onchange = () => { base = null; };
+      box.appendChild(d);
+    });
+    syncInputs();
+  }
+
+  /**
+   * 한 이벤트를 v%로 바꾸면 나머지 이벤트가 (100 - v)%를 기존 비율대로 나눠 갖는다.
+   * 나머지가 모두 0이면 '역대 당첨 빈도'에 몰아준다(역대 빈도를 조절 중이면 '순수 랜덤'에).
+   * 정수 %로 맞추고 합계는 항상 100.
+   */
+  function rebalance(key, v, base) {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    const others = E.EVENTS.map(e => e.key).filter(k => k !== key);
+    const rest = 100 - v;
+    const baseSum = others.reduce((s, k) => s + (base[k] || 0), 0);
+    const sink = key === 'history' ? 'random' : 'history';
+    const raw = others.map(k => (baseSum > 0 ? (base[k] || 0) / baseSum : (k === sink ? 1 : 0)) * rest);
+    const fl = raw.map(Math.floor);
+    let left = rest - fl.reduce((s, x) => s + x, 0);
+    raw.map((x, i) => [x - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } });
+    st.weights[key] = v;
+    others.forEach((k, i) => { st.weights[k] = fl[i]; });
+  }
+
+  /** 슬라이더·입력칸·%표시를 st.weights 값으로 맞춘다 */
+  function syncInputs() {
+    E.EVENTS.forEach((e, i) => {
+      const row = $('events').children[i];
+      if (!row) return;
+      row.querySelectorAll('input').forEach(inp => { inp.value = st.weights[e.key]; });
+    });
+    const total = E.EVENTS.reduce((s, e) => s + st.weights[e.key], 0);
+    document.querySelectorAll('.pct').forEach(s => s.textContent = st.weights[s.dataset.k] + '%');
+    $('wTotal').textContent = `합계 ${total}%`;
+  }
+
+  /** 저장된 값의 합이 100이 아니면(이전 버전 설정 등) 비율 유지한 채 100으로 맞춘다 */
+  function fixTotal() {
+    const total = E.EVENTS.reduce((s, e) => s + (st.weights[e.key] || 0), 0);
+    if (total === 100) return;
+    if (total <= 0) { st.weights = { ...E.DEFAULT_WEIGHTS }; return; }
+    const first = E.EVENTS[0].key;
+    rebalance(first, (st.weights[first] || 0) / total * 100, st.weights);
+  }
+  $('resetW').onclick = () => { st.weights = { ...E.DEFAULT_WEIGHTS }; persist(); syncInputs(); };
+
+  // ---- 옵션/필터 ----
+  $('recentN').value = st.recentN;
+  $('recentN').onchange = e => { st.recentN = Math.max(1, parseInt(e.target.value, 10) || 10); e.target.value = st.recentN; persist(); };
+  $('includeBonus').checked = st.includeBonus;
+  $('includeBonus').onchange = e => { st.includeBonus = e.target.checked; persist(); };
+  $('personal').value = st.personal;
+  $('personal').oninput = e => { st.personal = e.target.value; persist(); };
+  $('count').value = String(st.count);
+  $('count').onchange = e => { st.count = Number(e.target.value); persist(); };
+  Object.keys(FILTER_NAMES).forEach(k => {
+    const l = document.createElement('label');
+    l.className = 'chk';
+    l.innerHTML = `<input type="checkbox" ${st.filters[k] ? 'checked' : ''}> ${FILTER_NAMES[k]}`;
+    l.querySelector('input').onchange = ev => { st.filters[k] = ev.target.checked; persist(); };
+    $('filters').appendChild(l);
+  });
+
+  // ---- 생성 ----
+  function contribBar(c) {
+    return '<div class="bar">' + E.EVENTS.map(e => c[e.key] > 0 ? `<span style="width:${c[e.key] * 100}%;background:${EV_COLORS[e.key]}"></span>` : '').join('') + '</div>';
+  }
+  function contribTitle(c) {
+    return E.EVENTS.filter(e => c[e.key] > 0.0005).map(e => `${e.name} ${(c[e.key] * 100).toFixed(1)}%`).join('\n');
+  }
+  function ballsHtml(t) {
+    return `<div class="ball grp gr${t.group}">${t.group}조</div>` + [...t.num].map(ch => `<div class="ball d${ch}">${ch}</div>`).join('');
+  }
+
+  $('genBtn').onclick = () => {
+    const msg = $('genMsg');
+    msg.className = 'msg'; msg.textContent = '';
+    try {
+      const needData = ['history', 'recent', 'cold', 'carry'].some(k => st.weights[k] > 0);
+      const res = E.generate(draws, st.weights, opts(), st.filters, st.count);
+      lastResult = res;
+      $('resultCard').hidden = false;
+      $('resultFor').textContent = nextRound() ? `· ${nextRound()}회 대상` : '';
+      $('results').innerHTML = res.sets.map((t, i) => `
+        <div class="ticket">
+          <div class="balls"><b style="width:28px">${i + 1}</b>${ballsHtml(t)}</div>
+          <div class="contrib">
+            <div title="${contribTitle(t.groupContrib)}">조${contribBar(t.groupContrib)}</div>
+            ${t.digitContrib.map((c, k) => `<div title="${contribTitle(c)}">${k + 1}번째${contribBar(c)}</div>`).join('')}
+          </div>
+        </div>`).join('');
+      $('legend').innerHTML = '기여도: ' + E.EVENTS.map(e => `<span><i style="background:${EV_COLORS[e.key]}"></i>${e.name}</span>`).join('') + '<span>(막대에 마우스를 올리면 %)</span>';
+      const rej = Object.entries(res.rejected).map(([k, v]) => `${k} ${v}건`).join(', ');
+      const warn = needData && !draws.length ? '⚠ 당첨번호 데이터를 불러오지 못해 역대·최근·콜드·이월 이벤트는 균등(랜덤)으로 계산됐습니다. ' : '';
+      msg.className = warn ? 'msg err' : 'msg ok';
+      msg.textContent = warn + (rej ? `필터로 다시 뽑은 횟수: ${rej}` : '필터로 제외된 번호 없음');
+    } catch (err) {
+      msg.className = 'msg err'; msg.textContent = err.message;
+    }
+  };
+
+  $('saveBtn').onclick = () => {
+    if (!lastResult) return;
+    const at = new Date().toLocaleString('ko-KR');
+    lastResult.sets.forEach(t => saved.push({ round: nextRound(), group: t.group, num: t.num, at }));
+    save(LS.saved, saved);
+    $('genMsg').className = 'msg ok';
+    $('genMsg').textContent = `${lastResult.sets.length}세트를 기록에 저장했습니다.`;
+  };
+
+  // ---- 통계 ----
+  function renderStats() {
+    const mode = $('heatMode').value;
+    const o = opts();
+    let table;
+    if (mode === 'model') {
+      table = E.buildModel(draws, st.weights, o).pos.map(p => p.map(v => v * 100));
+    } else {
+      const src = mode === 'recent' ? draws.slice(-st.recentN) : draws;
+      const nums = src.flatMap(d => (st.includeBonus && d.bonus ? [d.num, d.bonus] : [d.num]));
+      table = E.digitCounts(nums);
+    }
+    const max = Math.max(1e-9, ...table.flat());
+    let h = '<table class="heat"><tr><th>자리\\숫자</th>' + [...Array(10).keys()].map(d => `<th>${d}</th>`).join('') + '</tr>';
+    table.forEach((row, i) => {
+      h += `<tr><th>${i + 1}번째</th>` + row.map(v => {
+        const a = v / max;
+        return `<td style="background:rgba(47,91,234,${(a * 0.85).toFixed(2)});color:${a > 0.55 ? '#fff' : 'inherit'}">${mode === 'model' ? v.toFixed(1) : v}</td>`;
+      }).join('') + '</tr>';
+    });
+    h += '</table>';
+    const src = mode === 'recent' ? draws.slice(-st.recentN) : draws;
+    $('heat').innerHTML = (draws.length ? `<p class="sub">대상: ${mode === 'model' ? '현재 가중치 기준 최종 확률(%)' : src.length + '회차'}</p>` : '<p class="sub">데이터가 없습니다.</p>') + h;
+
+    const gc = [0, 0, 0, 0, 0];
+    draws.forEach(d => gc[d.group - 1]++);
+    const rc = [0, 0, 0, 0, 0];
+    draws.slice(-st.recentN).forEach(d => rc[d.group - 1]++);
+    $('groupStat').innerHTML = '<table><tr><th>조</th><th>역대</th><th>최근 ' + st.recentN + '회</th></tr>' +
+      gc.map((v, i) => `<tr><td>${i + 1}조</td><td>${v}</td><td>${rc[i]}</td></tr>`).join('') + '</table>';
+  }
+  $('heatMode').onchange = renderStats;
+
+  // ---- 기록·채점 ----
+  function renderSaved() {
+    if (!saved.length) { $('saved').innerHTML = '<p class="sub">저장된 번호가 없습니다.</p>'; return; }
+    const byRound = new Map(draws.map(d => [d.round, d]));
+    $('saved').innerHTML = '<div class="scroll"><table><tr><th>대상 회차</th><th>번호</th><th>결과</th><th>저장 시각</th></tr>' +
+      [...saved].reverse().map(s => {
+        const d = byRound.get(s.round);
+        const r = d ? E.rank(s, d) : '추첨 전/데이터 없음';
+        const color = d && r !== '낙첨' ? 'color:var(--ok);font-weight:bold' : '';
+        return `<tr><td>${s.round ?? '-'}</td><td>${s.group}조 ${s.num}</td><td style="${color}">${r}</td><td class="sub">${s.at}</td></tr>`;
+      }).join('') + '</table></div>';
+  }
+  $('clearSaved').onclick = () => { saved = []; save(LS.saved, saved); renderSaved(); };
+
+  // ---- 데이터 ----
+  function renderHeaderInfo() {
+    $('dataInfo').textContent = draws.length
+      ? `데이터 ${draws.length}회차 (${draws[0].round}~${draws[draws.length - 1].round}회)`
+      : '데이터 없음';
+  }
+  function renderData() {
+    $('dataCount').textContent = draws.length ? `(${draws.length}회차)` : '';
+    $('dataTable').innerHTML = draws.length
+      ? '<table><tr><th>회차</th><th>추첨일</th><th>1등</th><th>보너스</th></tr>' +
+        [...draws].reverse().map(d => `<tr><td>${d.round}</td><td>${d.date || ''}</td><td>${d.group}조 ${d.num}</td><td>${d.bonus || ''}</td></tr>`).join('') + '</table>'
+      : '<p class="sub">당첨번호 데이터가 없습니다.</p>';
+    renderHeaderInfo();
+  }
+
+  fixTotal();
+  renderEvents();
+  renderHeaderInfo();
+})();
+</script>
+<script src="embed-height.js"></script>
+</body>
+</html>

@@ -62,6 +62,7 @@
   .msg { font-size: 13px; margin-top: 8px; }
   .msg.err { color: var(--warn); } .msg.ok { color: var(--ok); }
   .scroll { max-height: 420px; overflow: auto; }
+  .ticket .chk-btn { margin-left: auto; padding: 6px 12px; font-size: 13px; }
   /* 블로그 글 안(iframe)에 넣었을 때는 자체 헤더 숨김 */
   body.embed header { display: none; }
   body.embed main { padding-bottom: 12px; }
@@ -77,7 +78,7 @@
 <nav>
   <button data-tab="gen" class="on">추천</button>
   <button data-tab="stat">통계</button>
-  <button data-tab="hist">기록·채점</button>
+  <button data-tab="check">당첨 확인</button>
   <button data-tab="data">역대 당첨번호</button>
 </nav>
 
@@ -114,9 +115,6 @@
       <h2>추천 결과 <span class="sub" id="resultFor"></span></h2>
       <div id="results"></div>
       <div class="legend" id="legend"></div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" id="saveBtn">📌 기록에 저장 (다음 회차 채점용)</button>
-      </div>
     </div>
     <div class="note">※ 추첨은 매 회차 독립이라 가중치가 실제 당첨 확률을 높이지는 않습니다. 나만의 규칙으로 고르는 재미용으로 활용하세요.</div>
   </section>
@@ -140,13 +138,19 @@
     </div>
   </section>
 
-  <!-- 기록 -->
-  <section class="tab" id="tab-hist">
+  <!-- 당첨 확인 (저장 없음: 입력한 번호를 바로 대조) -->
+  <section class="tab" id="tab-check">
     <div class="card">
-      <h2>저장한 추천 번호 · 자동 채점</h2>
-      <p class="sub">해당 회차 당첨번호가 데이터에 들어오면 자동으로 등수가 표시됩니다.</p>
-      <div id="saved"></div>
-      <div class="row"><button class="btn red" id="clearSaved">기록 전체 삭제</button></div>
+      <h2>당첨 확인</h2>
+      <p class="sub">조와 6자리를 입력하면 선택한 회차의 등수와, 1회부터 최신 회차까지 역대 당첨 결과를 대조합니다. 입력한 번호는 어디에도 저장되지 않습니다.</p>
+      <div class="row">
+        <select id="chkGroup"><option value="1">1조</option><option value="2">2조</option><option value="3">3조</option><option value="4">4조</option><option value="5">5조</option></select>
+        <input type="text" id="chkNum" placeholder="6자리 예: 123456" maxlength="6" inputmode="numeric" style="width:130px">
+        회차 <select id="chkRound"></select>
+        <button class="btn" id="chkBtn">확인</button>
+      </div>
+      <div id="chkMsg" class="msg"></div>
+      <div id="chkResult"></div>
     </div>
   </section>
 
@@ -167,7 +171,7 @@
   'use strict';
   const E = window.PensionEngine;
   const $ = id => document.getElementById(id);
-  const LS = { settings: 'p720.settings', saved: 'p720.saved' };
+  const LS = { settings: 'p720.settings' };
   const EV_COLORS = { random: '#adb5bd', history: '#2f5bea', recent: '#f08c00', cold: '#15aabf', carry: '#e64980', personal: '#82c91e' };
   const FILTER_NAMES = {
     maxSameDigit: '같은 숫자 4개 이상',
@@ -190,7 +194,6 @@
   }, load(LS.settings, {}));
   st.weights = Object.assign({ ...E.DEFAULT_WEIGHTS }, st.weights);
   st.filters = Object.assign({ ...E.DEFAULT_FILTERS }, st.filters);
-  let saved = load(LS.saved, []);
   let lastResult = null;
 
   const persist = () => save(LS.settings, st);
@@ -201,13 +204,13 @@
   const nextRound = () => (draws.length ? draws[draws.length - 1].round + 1 : null);
 
   // ---- 탭 ----
-  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
-    if (b.dataset.tab === 'stat') renderStats();
-    if (b.dataset.tab === 'hist') renderSaved();
-    if (b.dataset.tab === 'data') renderData();
-  });
+  function showTab(name) {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + name));
+    if (name === 'stat') renderStats();
+    if (name === 'data') renderData();
+  }
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
   // ---- 가중치 UI ----
   function renderEvents() {
@@ -319,7 +322,7 @@
       $('resultFor').textContent = nextRound() ? `· ${nextRound()}회 대상` : '';
       $('results').innerHTML = res.sets.map((t, i) => `
         <div class="ticket">
-          <div class="balls"><b style="width:28px">${i + 1}</b>${ballsHtml(t)}</div>
+          <div class="balls"><b style="width:28px">${i + 1}</b>${ballsHtml(t)}<button class="btn gray chk-btn" data-i="${i}">당첨 확인</button></div>
           <div class="contrib">
             <div title="${contribTitle(t.groupContrib)}">조${contribBar(t.groupContrib)}</div>
             ${t.digitContrib.map((c, k) => `<div title="${contribTitle(c)}">${k + 1}번째${contribBar(c)}</div>`).join('')}
@@ -335,14 +338,16 @@
     }
   };
 
-  $('saveBtn').onclick = () => {
-    if (!lastResult) return;
-    const at = new Date().toLocaleString('ko-KR');
-    lastResult.sets.forEach(t => saved.push({ round: nextRound(), group: t.group, num: t.num, at }));
-    save(LS.saved, saved);
-    $('genMsg').className = 'msg ok';
-    $('genMsg').textContent = `${lastResult.sets.length}세트를 기록에 저장했습니다.`;
-  };
+  // 추천 결과의 [당첨 확인] → 당첨 확인 탭으로 번호를 넘겨 바로 대조
+  $('results').addEventListener('click', ev => {
+    const b = ev.target.closest('.chk-btn');
+    if (!b || !lastResult) return;
+    const t = lastResult.sets[Number(b.dataset.i)];
+    $('chkGroup').value = String(t.group);
+    $('chkNum').value = t.num;
+    showTab('check');
+    runCheck();
+  });
 
   // ---- 통계 ----
   function renderStats() {
@@ -377,19 +382,44 @@
   }
   $('heatMode').onchange = renderStats;
 
-  // ---- 기록·채점 ----
-  function renderSaved() {
-    if (!saved.length) { $('saved').innerHTML = '<p class="sub">저장된 번호가 없습니다.</p>'; return; }
-    const byRound = new Map(draws.map(d => [d.round, d]));
-    $('saved').innerHTML = '<div class="scroll"><table><tr><th>대상 회차</th><th>번호</th><th>결과</th><th>저장 시각</th></tr>' +
-      [...saved].reverse().map(s => {
-        const d = byRound.get(s.round);
-        const r = d ? E.rank(s, d) : '추첨 전/데이터 없음';
-        const color = d && r !== '낙첨' ? 'color:var(--ok);font-weight:bold' : '';
-        return `<tr><td>${s.round ?? '-'}</td><td>${s.group}조 ${s.num}</td><td style="${color}">${r}</td><td class="sub">${s.at}</td></tr>`;
-      }).join('') + '</table></div>';
+  // ---- 당첨 확인 (저장 없음) ----
+  $('chkRound').innerHTML = [...draws].reverse().map(d => `<option value="${d.round}">${d.round}회 (${d.date})</option>`).join('');
+
+  function runCheck() {
+    const msg = $('chkMsg');
+    msg.className = 'msg'; msg.textContent = '';
+    $('chkResult').innerHTML = '';
+    const ticket = { group: Number($('chkGroup').value), num: $('chkNum').value.trim() };
+    if (!/^\d{6}$/.test(ticket.num)) { msg.className = 'msg err'; msg.textContent = '6자리 숫자를 입력해 주세요. (예: 012345)'; return; }
+    if (!draws.length) { msg.className = 'msg err'; msg.textContent = '당첨번호 데이터를 불러오지 못했습니다.'; return; }
+    const d = draws.find(x => x.round === Number($('chkRound').value)) || draws[draws.length - 1];
+    const r = E.rank(ticket, d);
+
+    // 역대 전체 대조 (등수와 보너스는 따로 셈)
+    const RANKS = ['1등', '2등', '3등', '4등', '5등', '6등', '7등', '보너스'];
+    const cnt = Object.fromEntries(RANKS.map(k => [k, 0]));
+    const wins = [];
+    draws.forEach(x => {
+      const parts = E.rank(ticket, x).split(', ').filter(k => k in cnt);
+      parts.forEach(k => cnt[k]++);
+      if (parts.some(k => ['1등', '2등', '3등', '4등', '보너스'].includes(k))) wins.push([x, parts.join('·')]);
+    });
+
+    $('chkResult').innerHTML = `
+      <div class="ticket">
+        <div class="sub">${d.round}회 (${d.date}) 1등 번호 · 보너스 ${d.bonus || '-'}</div>
+        <div class="balls" style="margin:6px 0">${ballsHtml(d)}</div>
+        <div class="sub">내 번호</div>
+        <div class="balls" style="margin:6px 0">${ballsHtml(ticket)}</div>
+        <div style="font-size:22px;font-weight:bold;margin:6px 0;color:${r === '낙첨' ? 'var(--sub)' : 'var(--ok)'}">${r}</div>
+        <div class="sub">등수 기준: 1등 조+6자리 · 2등 6자리 · 3~7등 끝에서부터 5~1자리 연속 일치 · 보너스 6자리 일치</div>
+      </div>
+      <h2 style="font-size:15px;margin:14px 0 8px">역대 ${draws.length}회차 대조</h2>
+      <table><tr>${RANKS.map(k => `<th>${k}</th>`).join('')}</tr><tr>${RANKS.map(k => `<td>${cnt[k]}회</td>`).join('')}</tr></table>
+      ${wins.length ? '<p class="sub" style="margin-top:8px">4등 이상·보너스였던 회차: ' + wins.slice(-20).reverse().map(([x, k]) => `${x.round}회 ${k}`).join(', ') + (wins.length > 20 ? ` 외 ${wins.length - 20}건` : '') + '</p>' : '<p class="sub" style="margin-top:8px">역대 4등 이상·보너스에 해당한 회차는 없습니다.</p>'}`;
   }
-  $('clearSaved').onclick = () => { saved = []; save(LS.saved, saved); renderSaved(); };
+  $('chkBtn').onclick = runCheck;
+  $('chkNum').addEventListener('keydown', e => { if (e.key === 'Enter') runCheck(); });
 
   // ---- 데이터 ----
   function renderHeaderInfo() {

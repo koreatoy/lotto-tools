@@ -34,6 +34,25 @@
   .ev input[type=range] { width: 100%; }
   .ev input[type=number] { width: 46px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); text-align: right; }
   .ev .pct { text-align: right; font-weight: bold; color: var(--main); }
+  /* 휴대폰(좁은 화면): 이름·숫자·% 한 줄, 가로바는 아래 줄에 전체 폭으로 */
+  @media (max-width: 560px) {
+    main { padding: 10px 8px 30px; }
+    nav { padding: 8px 6px 0; }
+    nav button { padding: 8px 10px; font-size: 14px; }
+    .card { padding: 12px; }
+    .ev { grid-template-columns: 1fr 54px 48px; row-gap: 4px; padding: 8px 0; }
+    .ev .name { grid-column: 1; grid-row: 1; }
+    .ev input[type=number] { grid-column: 2; grid-row: 1; width: 54px; }
+    .ev .pct { grid-column: 3; grid-row: 1; }
+    .ev input[type=range] { grid-column: 1 / -1; grid-row: 2; margin: 2px 0; }
+    .ev .desc { grid-row: 3; margin-top: 0; }
+    main .ticket { padding: 10px; }
+    .ticket > .balls { gap: 3px; }
+    .ticket > .balls > b { width: 16px !important; }
+    .ticket > .balls .ball { width: 28px; height: 28px; font-size: 14px; }
+    .ticket > .balls .ball.grp { width: 38px; font-size: 12px; }
+    .ticket .balls .chk-btn { margin-left: 0; width: 100%; margin-top: 4px; }
+  }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
   label.chk { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 4px 0; }
   input[type=text], input[type=number].in, select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font-family: inherit; font-size: 14px; }

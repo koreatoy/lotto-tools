@@ -201,13 +201,33 @@
    * 추천 번호 생성
    * @returns {{sets: Array<{nums:number[], contrib:Object[]}>, model: Object, rejected: Object}}
    */
-  function generate(draws, weights, opts, filters, count) {
+  function generate(draws, weights, opts, filters, count, mode) {
     const model = buildModel(draws, weights, opts);
     const ctx = { sumBounds: sumBounds(draws), pastCombos: new Set(draws.map(d => [...d.nums].sort((a, b) => a - b).join(','))) };
     const rejected = {};
     const sets = [];
     const seen = new Set();
     const MAX_TRY = 20000;
+
+    // 끝자리 연속 모드: 앞 5개는 고정, 마지막(가장 큰) 번호만 1씩 오르거나 내리는 세트 묶음 (방향은 랜덤)
+    if (mode && mode.lastConsecutive) {
+      for (let tries = 0; tries < MAX_TRY; tries++) {
+        const dir = rand() < 0.5 ? 1 : -1;
+        const base = pickSix(model.p);
+        const head = base.slice(0, 5);
+        const last = base[5];
+        const end = last + dir * (count - 1);
+        if (end > 45 || end <= head[4]) continue;   // 마지막 번호가 앞 5개보다 크고 45 이하여야 함
+        const group = [];
+        for (let k = 0; k < count; k++) group.push([...head, last + dir * k]);
+        let reason = null;
+        for (const nums of group) { reason = checkFilters(nums, filters, ctx); if (reason) break; }
+        if (reason) { rejected[reason] = (rejected[reason] || 0) + 1; continue; }
+        group.forEach(nums => sets.push({ nums, contrib: nums.map(x => contribution(model.dists, model.w, x)) }));
+        return { sets, model, rejected, consecutive: { dir: dir > 0 ? 'asc' : 'desc' } };
+      }
+      throw new Error('끝자리 연속 번호를 만들 수 없습니다. 필터를 줄이거나 생성 개수를 줄여 주세요.');
+    }
 
     for (let n = 0; n < count; n++) {
       let tries = 0, result = null;

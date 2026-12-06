@@ -119,6 +119,8 @@
         <p class="sub" style="margin-top:-4px">예: 10 → 최근 10회 추첨의 1등 번호만 보고 빈도 계산 (통계 탭 '최근'도 같은 범위)</p>
         <label class="chk"><input type="checkbox" id="includeBonus"> 보너스 번호도 빈도·콜드 계산에 포함</label>
         <div class="row">개인 숫자 <input type="text" id="personal" placeholder="예: 0702 → 0,7,2" style="width:160px"></div>
+        <label class="chk"><input type="checkbox" id="lastConsec"> 끝자리만 연속된 번호로 생성 (2등용)</label>
+        <p class="sub" style="margin-top:-4px">체크하면 생성 개수만큼 앞 번호는 같고 조와 앞 5자리는 같고 마지막 자리만 1씩 오르거나 내립니다 (오름·내림 랜덤, 9↔0 순환)</p>
         <h2 style="margin-top:14px">③ 필터 (해당 번호 제외)</h2>
         <div id="filters"></div>
         <div class="row" style="margin-top:12px">
@@ -209,7 +211,7 @@
   const draws = Array.isArray(window.PENSION_HISTORY) ? E.sortDraws(window.PENSION_HISTORY) : [];
   const st = Object.assign({
     weights: { ...E.DEFAULT_WEIGHTS }, filters: { ...E.DEFAULT_FILTERS },
-    recentN: 10, includeBonus: false, personal: '', count: 5,
+    recentN: 10, includeBonus: false, personal: '', count: 5, lastConsec: false,
   }, load(LS.settings, {}));
   st.weights = Object.assign({ ...E.DEFAULT_WEIGHTS }, st.weights);
   st.filters = Object.assign({ ...E.DEFAULT_FILTERS }, st.filters);
@@ -307,6 +309,8 @@
   $('recentN').onchange = e => { st.recentN = Math.max(1, parseInt(e.target.value, 10) || 10); e.target.value = st.recentN; persist(); };
   $('includeBonus').checked = st.includeBonus;
   $('includeBonus').onchange = e => { st.includeBonus = e.target.checked; persist(); };
+  $('lastConsec').checked = !!st.lastConsec;
+  $('lastConsec').onchange = e => { st.lastConsec = e.target.checked; persist(); };
   $('personal').value = st.personal;
   $('personal').oninput = e => { st.personal = e.target.value; persist(); };
   $('count').value = String(st.count);
@@ -335,7 +339,7 @@
     msg.className = 'msg'; msg.textContent = '';
     try {
       const needData = ['history', 'recent', 'cold', 'carry'].some(k => st.weights[k] > 0);
-      const res = E.generate(draws, st.weights, opts(), st.filters, st.count);
+      const res = E.generate(draws, st.weights, opts(), st.filters, st.count, { lastConsecutive: !!st.lastConsec });
       lastResult = res;
       $('resultCard').hidden = false;
       $('resultFor').textContent = nextRound() ? `· ${nextRound()}회 대상` : '';
@@ -351,7 +355,8 @@
       const rej = Object.entries(res.rejected).map(([k, v]) => `${k} ${v}건`).join(', ');
       const warn = needData && !draws.length ? '⚠ 당첨번호 데이터를 불러오지 못해 역대·최근·콜드·이월 이벤트는 균등(랜덤)으로 계산됐습니다. ' : '';
       msg.className = warn ? 'msg err' : 'msg ok';
-      msg.textContent = warn + (rej ? `필터로 다시 뽑은 횟수: ${rej}` : '필터로 제외된 번호 없음');
+      const consec = res.consecutive && st.count > 1 ? `끝자리 연속 ${res.consecutive.dir === 'asc' ? '오름차순' : '내림차순'} · ` : '';
+      msg.textContent = warn + consec + (rej ? `필터로 다시 뽑은 횟수: ${rej}` : '필터로 제외된 번호 없음');
     } catch (err) {
       msg.className = 'msg err'; msg.textContent = err.message;
     }

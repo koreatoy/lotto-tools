@@ -60,6 +60,7 @@
   .btn.big { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; }
   .btn.gray { background: var(--sub); }
   .btn.red { background: var(--warn); }
+  .btn:disabled { opacity: .45; cursor: default; }
   .ticket { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
   .balls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .ball { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; color: #fff; }
@@ -111,6 +112,12 @@
         <div class="row">
           <button class="btn gray" id="resetW" style="word-break:keep-all">기본값 (역대 40 · 최근 15 · 콜드 10 · 이월 5 · 랜덤 30)</button>
         </div>
+        <div class="row">
+          <button class="btn" id="saveMyW" style="word-break:keep-all">내 가중치로 저장</button>
+          <button class="btn gray" id="loadMyW" style="word-break:keep-all" disabled>내 가중치 불러오기</button>
+        </div>
+        <p class="sub" id="myWMsg" aria-live="polite"></p>
+        <p class="sub" id="myWWarn" style="font-size:11px;opacity:.75;margin-top:-4px">※ 저장값은 이 기기·브라우저에만 보관되며, 기기나 브라우저 설정에 따라 저장이 안 될 수 있습니다.</p>
         <p class="sub"><b id="wTotal" style="color:var(--main)"></b> · 하나를 바꾸면 나머지가 기존 비율대로 자동 조절되어 항상 100%가 됩니다.</p>
       </div>
       <div class="card">
@@ -187,7 +194,7 @@
   'use strict';
   const E = window.LottoEngine;
   const $ = id => document.getElementById(id);
-  const LS = { settings: 'l645.settings' };
+  const LS = { settings: 'l645.settings', myWeights: 'l645.myWeights' };
   const EV_COLORS = { random: '#adb5bd', history: '#2f5bea', recent: '#f08c00', cold: '#15aabf', carry: '#e64980', personal: '#82c91e' };
   const FILTER_NAMES = {
     oddEvenBalance: '홀수 0개 또는 6개',
@@ -298,6 +305,38 @@
     rebalance(first, (st.weights[first] || 0) / total * 100, st.weights);
   }
   $('resetW').onclick = () => { st.weights = { ...E.DEFAULT_WEIGHTS }; persist(); syncInputs(); };
+
+  // ---- 나만의 가중치 (자동 저장과 별개로 보관 · [기본값]을 눌러도 남음) ----
+  /** 저장된 '내 가중치'를 읽어 이벤트별 0 이상의 숫자로 정리한다. 없거나 깨져 있으면 null */
+  function readMyWeights() {
+    const raw = load(LS.myWeights, null);
+    if (!raw || typeof raw !== 'object') return null;
+    const w = {};
+    for (const e of E.EVENTS) {
+      const v = Number(raw[e.key]);
+      w[e.key] = Number.isFinite(v) && v > 0 ? Math.min(100, Math.round(v)) : 0;
+    }
+    return E.EVENTS.some(e => w[e.key] > 0) ? w : null;
+  }
+  const weightText = w => E.EVENTS.filter(e => w[e.key] > 0).map(e => `${e.name.trim()} ${w[e.key]}`).join(' · ');
+  function refreshMyW(msg) {
+    const w = readMyWeights();
+    $('loadMyW').disabled = !w;
+    $('myWMsg').textContent = (msg ? msg + ' ' : '') + (w ? `저장된 내 가중치: ${weightText(w)}` : '저장된 내 가중치가 없습니다.');
+  }
+  $('saveMyW').onclick = () => {
+    let ok = false;
+    try { localStorage.setItem(LS.myWeights, JSON.stringify(st.weights)); ok = localStorage.getItem(LS.myWeights) !== null; } catch { ok = false; }
+    if (!ok) { $('myWMsg').textContent = '이 브라우저에서는 저장할 수 없습니다. (브라우저 설정에서 사이트 데이터 저장이 막혀 있을 수 있어요)'; return; }
+    refreshMyW('저장했습니다.');
+  };
+  $('loadMyW').onclick = () => {
+    const w = readMyWeights();
+    if (!w) { refreshMyW(); return; }
+    st.weights = w; fixTotal(); persist(); syncInputs();
+    refreshMyW('불러왔습니다.');
+  };
+  refreshMyW();
 
   // ---- 옵션/필터 ----
   $('recentN').value = st.recentN;

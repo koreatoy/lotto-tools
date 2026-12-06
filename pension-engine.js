@@ -21,7 +21,7 @@
     { key: 'personal', name: '개인 숫자',      desc: '생일·기념일 등 내가 고른 숫자' },
   ];
 
-  const DEFAULT_WEIGHTS = { random: 60, history: 30, recent: 10, cold: 0, carry: 0, personal: 0 };
+  const DEFAULT_WEIGHTS = { random: 30, history: 40, recent: 15, cold: 10, carry: 5, personal: 0 };
 
   const DEFAULT_FILTERS = {
     maxSameDigit: true,   // 같은 숫자 4개 이상 제외
